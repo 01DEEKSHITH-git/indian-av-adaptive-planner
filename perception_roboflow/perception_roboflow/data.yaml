@@ -1,0 +1,10 @@
+nc: 8
+names:
+  0: auto_rickshaw
+  1: two_wheeler
+  2: car_bus_truck
+  3: pedestrian
+  4: pushcart
+  5: cattle
+  6: pothole
+  7: barricade
