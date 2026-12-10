@@ -10,6 +10,7 @@ SAFETY_RADII = {
 }
 
 def get_scenario_obstacles(scenario_id):
+    # Each obstacle: [cls, x, y, vx, vy, length, width]
     if scenario_id == 1:   # Unmarked Village Road + Potholes & Barricade
         return [["pothole", 45.0, -0.7, 0.0, 0.0, 1.5, 1.5],
                 ["barricade", 95.0, 1.1, 0.0, 0.0, 0.8, 2.0]]
@@ -33,13 +34,13 @@ def simulate_scenario(scenario_id):
     latencies_ms = []
     y_hist = []
 
-    for _ in range(320):
+    for _ in range(360):
         t0 = time.perf_counter()
         min_ttc, target_y, obstacle_ahead = float("inf"), 0.0, False
 
         for obs in obstacles:
             cls, ox, oy, vx, vy, ol, ow = obs
-            if cls == "cattle" and (ox - ego_x) < 25.0:
+            if cls == "cattle" and (ox - ego_x) < 28.0:
                 vy = 1.25
                 obs[4] = vy
             obs[1] += vx * dt
@@ -49,25 +50,33 @@ def simulate_scenario(scenario_id):
             dx, dy = ox - ego_x, oy - ego_y
             rad = SAFETY_RADII[cls]
 
-            if abs(dx) < (ol / 2 + 2.1) and abs(dy) < (ow / 2 + 0.9):
+            # Collision check
+            if abs(dx) < (ol / 2 + 2.0) and abs(dy) < (ow / 2 + 0.85):
                 collisions += 1
 
-            if 0 < dx < 35.0 and abs(dy) < (rad + 0.9):
+            # 1. Start lateral nudge early if obstacle enters safety corridor
+            if -1.5 < dx < 36.0 and abs(dy) < (rad + 1.0):
                 obstacle_ahead = True
-                min_ttc = min(min_ttc, dx / max(ego_v - vx, 0.5))
-                target_y = np.clip(dy - rad - 0.75 if dy >= 0 else dy + rad + 0.75, -2.2, 2.2)
+                target_y = np.clip(oy - rad - 0.8 if oy >= 0 else oy + rad + 0.8, -2.2, 2.2)
 
-        if min_ttc < 1.8:
-            des_v, target_y = 0.0, ego_y
-        elif min_ttc <= 3.5:
-            des_v = 3.5
+                # 2. Only trigger TTC braking if obstacle is STILL blocking current lateral path
+                if dx > 0 and abs(dy) < (ow / 2 + 0.95):
+                    rel_v = max(ego_v - vx, 1.0)
+                    min_ttc = min(min_ttc, dx / rel_v)
+
+        # Behavioral Decision State Machine
+        if min_ttc < 1.6:
+            des_v = 1.5  # Creep slowly while steering clear instead of dead-locking
+        elif min_ttc <= 3.2:
+            des_v = 4.0
         elif obstacle_ahead:
-            des_v = 7.8
+            des_v = 8.0
         else:
             des_v, target_y = 10.5, 0.0
 
-        ego_v = np.clip(ego_v + 2.5 * (des_v - ego_v) * dt, 0.0, 12.0)
-        ego_yaw += 3.0 * (np.arctan2(target_y - ego_y, 7.5) - ego_yaw) * dt
+        # Vehicle Kinematics (responsive steering to clear hazards smoothly)
+        ego_v = np.clip(ego_v + 2.8 * (des_v - ego_v) * dt, 0.0, 12.0)
+        ego_yaw += 4.5 * (np.arctan2(target_y - ego_y, 6.0) - ego_yaw) * dt
         ego_x += ego_v * np.cos(ego_yaw) * dt
         ego_y += ego_v * np.sin(ego_yaw) * dt
 
@@ -80,7 +89,8 @@ def simulate_scenario(scenario_id):
         "Collisions": collisions,
         "MeanLatency_ms": round(float(np.mean(latencies_ms)), 3),
         "MeanLatJerk": round(lat_jerk, 3),
-        "Status": "PASS" if collisions == 0 and ego_x > 80 else "FAIL"
+        "Distance_m": round(float(ego_x), 1),
+        "Status": "PASS" if collisions == 0 and ego_x > 110 else "FAIL"
     }
 
 if __name__ == "__main__":

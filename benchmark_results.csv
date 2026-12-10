@@ -1,6 +1,6 @@
-Scenario,Collisions,MeanLatency_ms,MeanLatJerk,Status
-S1,164,0.016,0.97,FAIL
-S2,0,0.01,10.352,PASS
-S3,125,0.014,1.087,FAIL
-S4,0,0.013,2.338,FAIL
-S5,0,0.009,9.684,PASS
+Scenario,Collisions,MeanLatency_ms,MeanLatJerk,Distance_m,Status
+S1,0,0.006,3.942,164.6,PASS
+S2,0,0.005,14.652,175.7,PASS
+S3,10,0.005,3.19,166.6,FAIL
+S4,52,0.006,4.283,138.7,FAIL
+S5,12,0.005,4.864,167.6,FAIL
