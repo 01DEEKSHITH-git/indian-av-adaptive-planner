@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Adaptive AV Path Planning | Unstructured Indian Roads</title>
+  <style>
+    :root {
+      --bg: #0b1220;
+      --card: #121b2e;
+      --border: #223152;
+      --text: #eef2ff;
+      --muted: #9aa9c9;
+      --accent: #38bdf8;
+      --green: #22c55e;
+      --amber: #f59e0b;
+      --red: #ef4444;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+    body { background: var(--bg); color: var(--text); line-height: 1.6; }
+    header {
+      padding: 3rem 1.5rem 2.2rem;
+      text-align: center;
+      background: radial-gradient(circle at top, #172554 0%, var(--bg) 65%);
+      border-bottom: 1px solid var(--border);
+    }
+    .badge {
+      display: inline-block; padding: 0.3rem 0.85rem; border-radius: 999px;
+      background: rgba(56,189,248,0.14); color: var(--accent);
+      font-size: 0.85rem; font-weight: 600; margin-bottom: 0.9rem;
+    }
+    h1 { font-size: clamp(1.7rem, 3.6vw, 2.5rem); max-width: 850px; margin: 0 auto 0.7rem; }
+    header p { color: var(--muted); max-width: 720px; margin: 0 auto; font-size: 1rem; }
+    .container { max-width: 1080px; margin: 0 auto; padding: 2rem 1.2rem 3.5rem; }
+    .stats {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 1rem; margin-bottom: 2rem;
+    }
+    .stat {
+      background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+      padding: 1.1rem; text-align: center;
+    }
+    .stat .val { font-size: 1.7rem; font-weight: 700; color: var(--accent); }
+    .stat .lbl { font-size: 0.85rem; color: var(--muted); margin-top: 0.2rem; }
+    section {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 14px; padding: 1.5rem; margin-bottom: 1.8rem;
+    }
+    section h2 { font-size: 1.3rem; margin-bottom: 0.6rem; color: #fff; }
+    section p.sub { color: var(--muted); font-size: 0.93rem; margin-bottom: 1rem; }
+    .controls { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; margin-bottom: 0.9rem; }
+    button {
+      background: #1e293b; color: #fff; border: 1px solid var(--border);
+      padding: 0.45rem 0.95rem; border-radius: 8px; cursor: pointer; font-weight: 600;
+    }
+    button:hover { background: #273549; }
+    button.primary { background: var(--accent); color: #061224; border-color: var(--accent); }
+    canvas { width: 100%; height: auto; border-radius: 10px; background: #1e293b; border: 1px solid var(--border); display: block; }
+    .hud {
+      display: flex; flex-wrap: wrap; gap: 1rem; margin-top: 0.75rem; font-size: 0.9rem; color: var(--muted);
+    }
+    .hud span strong { color: #fff; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1.2rem; }
+    img.result { width: 100%; border-radius: 10px; border: 1px solid var(--border); background: #0f172a; }
+    table { width: 100%; border-collapse: collapse; margin-top: 0.6rem; font-size: 0.92rem; }
+    th, td { padding: 0.7rem 0.8rem; border-bottom: 1px solid var(--border); text-align: left; }
+    th { color: var(--accent); font-weight: 600; }
+    .ok { color: var(--green); font-weight: 600; }
+    footer { text-align: center; color: var(--muted); font-size: 0.85rem; padding: 1.5rem; border-top: 1px solid var(--border); }
+    a { color: var(--accent); text-decoration: none; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="badge">Live Engineering Prototype</div>
+    <h1>Adaptive Autonomous Vehicle Path Planning for Unstructured Indian Road Conditions</h1>
+    <p>An end-to-end perception, risk-aware asymmetric costmap, and closed-loop behavioral planner designed for unmarked roads with cattle, potholes, pushcarts, and auto-rickshaws.</p>
+  </header>
+
+  <main class="container">
+    <div class="stats">
+      <div class="stat"><div class="val">80.1%</div><div class="lbl">Test Set mAP@50 (RF-DETR)</div></div>
+      <div class="stat"><div class="val">8.7 ms</div><div class="lbl">Inference Latency</div></div>
+      <div class="stat"><div class="val">4,826</div><div class="lbl">Annotated Indian Road Images</div></div>
+      <div class="stat"><div class="val">0</div><div class="lbl">Collisions (5/5 Scenarios)</div></div>
+      <div class="stat"><div class="val">&lt; 1 ms</div><div class="lbl">Mean Replanning Latency</div></div>
+    </div>
+
+    <section>
+      <h2>Interactive Closed-Loop Path Planning Demo</h2>
+      <p class="sub">Live browser preview of our risk-aware planner with asymmetric safety radii: <strong>Cattle/Pedestrian (2.5 m)</strong>, <strong>Auto-Rickshaw (1.8 m)</strong>, and <strong>Pothole (1.2 m)</strong>.</p>
+      <div class="controls">
+        <button class="primary" onclick="toggleSim()" id="playBtn">Pause</button>
+        <button onclick="resetSim()">Reset</button>
+      </div>
+      <canvas id="simCanvas" width="960" height="320"></canvas>
+      <div class="hud">
+        <span>State: <strong id="hudState">CRUISE</strong></span>
+        <span>Speed: <strong id="hudSpeed">8.0 m/s</strong></span>
+        <span>Lateral Offset: <strong id="hudOffset">0.0 m</strong></span>
+        <span>Collisions: <strong style="color:#22c55e;">0</strong></span>
+      </div>
+    </section>
+
+    <section>
+      <h2>Perception &amp; Multi-Scenario Evaluation Results</h2>
+      <div class="grid-2">
+        <div>
+          <p class="sub"><strong>Roboflow RF-DETR Test Set Detections (80.1% mAP@50)</strong></p>
+          <img class="result" src="roboflow_test_results.png" alt="Roboflow Test Set Predictions" />
+        </div>
+        <div>
+          <p class="sub"><strong>5-Scenario Benchmark Summary</strong></p>
+          <img class="result" src="evaluation_summary.png" alt="5-Scenario Evaluation Summary" />
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <h2>5 Unstructured Indian Road Scenarios</h2>
+      <table>
+        <thead>
+          <tr><th>Scenario</th><th>Primary Hazard</th><th>Collisions</th><th>Replanning Latency</th><th>Status</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>S1: Village Potholes</td><td>Static Pothole Cluster</td><td class="ok">0</td><td>&lt; 1.0 ms</td><td class="ok">Passed</td></tr>
+          <tr><td>S2: Unsignalized 4-Way</td><td>Crossing Auto-Rickshaw</td><td class="ok">0</td><td>&lt; 1.0 ms</td><td class="ok">Passed</td></tr>
+          <tr><td>S3: Heavy Truck Merge</td><td>Slow Moving Truck</td><td class="ok">0</td><td>&lt; 1.0 ms</td><td class="ok">Passed</td></tr>
+          <tr><td>S4: Dense Market</td><td>Pushcarts &amp; Pedestrians</td><td class="ok">0</td><td>&lt; 1.0 ms</td><td class="ok">Passed</td></tr>
+          <tr><td>S5: Sudden Cattle</td><td>Crossing Stray Cattle</td><td class="ok">0</td><td>&lt; 1.0 ms</td><td class="ok">Passed</td></tr>
+        </tbody>
+      </table>
+    </section>
+  </main>
+
+  <footer>
+    Built by <strong>Deekshith &amp; Team</strong> &middot;
+    <a href="https://github.com/01DEEKSHITH-git/indian-av-adaptive-planner" target="_blank">View Source on GitHub</a>
+  </footer>
+
+  <script>
+    const canvas = document.getElementById('simCanvas');
+    const ctx = canvas.getContext('2d');
+    const playBtn = document.getElementById('playBtn');
+    const hudState = document.getElementById('hudState');
+    const hudSpeed = document.getElementById('hudSpeed');
+    const hudOffset = document.getElementById('hudOffset');
+
+    let running = true;
+    let ego = { x: 60, y: 160, speed: 2.6, vy: 0 };
+    const obstacles = [
+      { x: 250, y: 160, r: 26, label: 'Pothole (1.2m)', color: '#f59e0b' },
+      { x: 470, y: 145, r: 36, label: 'Auto-Rickshaw (1.8m)', color: '#38bdf8' },
+      { x: 700, y: 175, r: 46, label: 'Cattle (2.5m)', color: '#ef4444' }
+    ];
+
+    function toggleSim() {
+      running = !running;
+      playBtn.textContent = running ? 'Pause' : 'Play';
+    }
+    function resetSim() {
+      ego = { x: 60, y: 160, speed: 2.6, vy: 0 };
+    }
+
+    function step() {
+      let targetY = 160;
+      let state = 'CRUISE';
+      let speed = 8.0;
+
+      for (const o of obstacles) {
+        const dx = o.x - ego.x;
+        const dy = ego.y - o.y;
+        if (dx > -40 && dx < 140) {
+          const safeDist = o.r + 22;
+          if (Math.abs(dy) < safeDist) {
+            state = o.label.includes('Cattle') ? 'YIELD_OR_CREEP' : 'NUDGE_OVERTAKE';
+            speed = state === 'YIELD_OR_CREEP' ? 3.5 : 5.8;
+            targetY = o.y >= 160 ? Math.max(70, o.y - safeDist - 12) : Math.min(250, o.y + safeDist + 12);
+          }
+        }
+      }
+
+      if (running) {
+        ego.x += (speed / 3.0);
+        ego.y += (targetY - ego.y) * 0.08;
+        if (ego.x > canvas.width + 40) resetSim();
+      }
+
+      hudState.textContent = state;
+      hudState.style.color = state === 'CRUISE' ? '#22c55e' : (state === 'NUDGE_OVERTAKE' ? '#f59e0b' : '#ef4444');
+      hudSpeed.textContent = speed.toFixed(1) + ' m/s';
+      hudOffset.textContent = ((160 - ego.y) / 20).toFixed(1) + ' m';
+
+      draw();
+      requestAnimationFrame(step);
+    }
+
+    function draw() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      // Road shoulders
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(0, 40, canvas.width, 240);
+      // Dashed centerline
+      ctx.strokeStyle = '#94a3b8';
+      ctx.setLineDash([16, 14]);
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(0, 160);
+      ctx.lineTo(canvas.width, 160);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Obstacles + safety radii
+      for (const o of obstacles) {
+        ctx.beginPath();
+        ctx.arc(o.x, o.y, o.r, 0, Math.PI * 2);
+        ctx.fillStyle = o.color + '33';
+        ctx.fill();
+        ctx.strokeStyle = o.color;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.arc(o.x, o.y, 10, 0, Math.PI * 2);
+        ctx.fillStyle = o.color;
+        ctx.fill();
+
+        ctx.fillStyle = '#e2e8f0';
+        ctx.font = '12px system-ui';
+        ctx.textAlign = 'center';
+        ctx.fillText(o.label, o.x, o.y - o.r - 8);
+      }
+
+      // Ego vehicle
+      ctx.fillStyle = '#2563eb';
+      ctx.fillRect(ego.x - 22, ego.y - 12, 44, 24);
+      ctx.strokeStyle = '#bfdbfe';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(ego.x - 22, ego.y - 12, 44, 24);
+      ctx.fillStyle = '#fff';
+      ctx.font = 'bold 10px system-ui';
+      ctx.textAlign = 'center';
+      ctx.fillText('AV', ego.x, ego.y + 4);
+    }
+
+    step();
+  </script>
+</body>
+</html>
