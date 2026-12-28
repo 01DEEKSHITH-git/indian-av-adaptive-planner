@@ -63,3 +63,14 @@ python run_5_scenarios_benchmark.py
 addpath(genpath('perception_roboflow'));
 run_all_scenarios
 ```
+
+## Team Members & Module Ownership
+
+| Name | GitHub Username | Module Ownership |
+|---|---|---|
+| Deekshith | `01DEEKSHITH-git` | Lead Architecture, Roboflow RF-DETR Training & Live Simulator |
+| Member 1 | `abhishekradder-code` | Perception & Dataset Documentation |
+| Member 2 | `dhrithipgowda` | Indian Road Scenario Specifications |
+| Member 3 | `Esha816` | Risk-Aware Asymmetric Costmap Design |
+| Member 4 | `kadhanush017-source` | Behavioral State Machine & Replanner Docs |
+| Member 5 | `sinchananaik006-arch` | Benchmarking Summary & Team Coordination |
